@@ -1,0 +1,2564 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>16-Bit Kafa Topu - Sports Heads</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      margin: 0;
+      padding: 0;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: #0b101b;
+      overflow: hidden;
+      font-family: 'Press Start 2P', monospace;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+    }
+    #game-wrapper {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, #18253d 0%, #090d16 100%);
+    }
+    canvas {
+      display: block;
+      image-rendering: -moz-crisp-edges;
+      image-rendering: -webkit-crisp-edges;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.85), 0 0 0 4px #2a3b5c;
+      border-radius: 6px;
+      max-width: 100%;
+      max-height: 100%;
+    }
+    /* Mobil dokunmatik kontroller */
+    #touch-controls {
+      display: none;
+      position: fixed;
+      bottom: 12px;
+      left: 0;
+      right: 0;
+      padding: 0 16px;
+      justify-content: space-between;
+      pointer-events: none;
+      z-index: 20;
+    }
+    @media (pointer: coarse) {
+      #touch-controls {
+        display: flex;
+      }
+    }
+    .touch-group {
+      display: flex;
+      gap: 10px;
+      pointer-events: auto;
+    }
+    .t-btn {
+      width: 54px;
+      height: 54px;
+      background: rgba(20, 30, 50, 0.78);
+      border: 3px solid #60a5fa;
+      border-radius: 10px;
+      color: #fff;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 0 #1e3a8a;
+      touch-action: manipulation;
+    }
+    .t-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #1e3a8a;
+      background: rgba(59, 130, 246, 0.85);
+    }
+    /* Online Oda Kodu Giriş Katmanı */
+    #online-overlay {
+      display: none;
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(15, 23, 42, 0.96);
+      border: 4px solid #facc15;
+      border-radius: 8px;
+      padding: 24px;
+      z-index: 50;
+      text-align: center;
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.9);
+      width: 90%;
+      max-width: 440px;
+    }
+    #online-overlay h3 {
+      font-size: 14px;
+      color: #facc15;
+      margin-bottom: 14px;
+      line-height: 1.5;
+    }
+    #online-status {
+      font-size: 10px;
+      color: #38bdf8;
+      margin-bottom: 16px;
+      line-height: 1.6;
+      min-height: 32px;
+    }
+    #room-code-display {
+      font-size: 22px;
+      color: #4ade80;
+      background: #090d16;
+      border: 2px dashed #4ade80;
+      padding: 12px;
+      margin-bottom: 16px;
+      letter-spacing: 3px;
+      user-select: all;
+      -webkit-user-select: all;
+    }
+    #room-code-input {
+      width: 100%;
+      padding: 12px;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 16px;
+      text-align: center;
+      text-transform: uppercase;
+      background: #090d16;
+      color: #facc15;
+      border: 3px solid #38bdf8;
+      border-radius: 4px;
+      margin-bottom: 16px;
+      outline: none;
+    }
+    .online-btn-row {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    .o-btn {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 10px;
+      padding: 12px 14px;
+      border: 2px solid #ffffff;
+      border-radius: 4px;
+      cursor: pointer;
+      color: #ffffff;
+      background: #2563eb;
+    }
+    .o-btn:hover {
+      background: #1d4ed8;
+    }
+    .o-btn.copy {
+      background: #16a34a;
+    }
+    .o-btn.cancel {
+      background: #dc2626;
+    }
+  </style>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+</head>
+<body>
+  <div id="game-wrapper">
+    <canvas id="gameCanvas"></canvas>
+  </div>
+
+  <!-- Online Oda Kurma / Katılma Kutusu -->
+  <div id="online-overlay">
+    <h3 id="online-title">ONLINE MAC</h3>
+    <div id="online-status">BAGLANTI HAZIRLANIYOR...</div>
+    <div id="room-code-display" style="display:none;">----</div>
+    <input type="text" id="room-code-input" maxlength="8" placeholder="KODU GIR" style="display:none;" />
+    <div class="online-btn-row">
+      <button class="o-btn copy" id="btn-copy-code" style="display:none;">KODU KOPYALA</button>
+      <button class="o-btn" id="btn-connect-room" style="display:none;">BAGLAN</button>
+      <button class="o-btn cancel" id="btn-close-online">IPTAL</button>
+    </div>
+  </div>
+
+  <!-- Dokunmatik cihazlar için P1 kontrol desteği -->
+  <div id="touch-controls">
+    <div class="touch-group">
+      <button class="t-btn" id="btn-left">◀</button>
+      <button class="t-btn" id="btn-right">▶</button>
+    </div>
+    <div class="touch-group">
+      <button class="t-btn" id="btn-jump">▲</button>
+      <button class="t-btn" id="btn-kick" style="border-color:#facc15; box-shadow:0 4px 0 #854d0e;">ŞUT</button>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * 16-BIT KAFA TOPU (SPORTS HEADS FOOTBALL TARZI)
+     * - Yuvarlak 16-bit piksel kafalar & altında büyük kramponlar (Gövdesiz!)
+     * - Tek kamera açısında iki kale birden görünür (1280px geniş açı stadyum)
+     * - Dengeli top fiziği, aktif kafa vuruşu, sıkışma fırlatması ve havada sektirme
+     * - 2 Kişilik (PvP), Yapay Zeka (CPU) ve Şampiyonlar Ligi modu
+     */
+
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const VIEW_W = 960;
+    const VIEW_H = 540;
+    canvas.width = VIEW_W;
+    canvas.height = VIEW_H;
+
+    function resizeCanvas() {
+      const winW = window.innerWidth;
+      const winH = window.innerHeight;
+      const scale = Math.min(winW / VIEW_W, winH / VIEW_H);
+      canvas.style.width = Math.floor(VIEW_W * scale) + 'px';
+      canvas.style.height = Math.floor(VIEW_H * scale) + 'px';
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    // =========================================================================
+    // 1. OYUN DURUMLARI VE DÜNYA SABİTLERİ
+    // =========================================================================
+    const GAME_STATE = {
+      MENU: 'MENU',
+      SELECT: 'SELECT',
+      UCL_BRACKET: 'UCL_BRACKET',
+      PLAYING: 'PLAYING',
+      GOAL_CELEBRATION: 'GOAL_CELEBRATION',
+      MATCH_OVER: 'MATCH_OVER'
+    };
+
+    const WORLD_W = 1280; // Tek kamera açısında iki kaleyi de gösteren tam saha genişliği
+    const GROUND_Y = 472;
+    const LEFT_GOAL_X = 95;
+    const RIGHT_GOAL_X = WORLD_W - 95;
+    const GOAL_WIDTH = 74;
+    const GOAL_HEIGHT = 136;
+    const CROSSBAR_Y = GROUND_Y - GOAL_HEIGHT;
+
+    // Dengeli futbol topu fiziği
+    const BALL_GRAVITY = 0.20;
+    const BALL_AIR_DRAG_X = 0.996;
+    const BALL_AIR_DRAG_Y = 0.998;
+    const BALL_RESTITUTION = 0.74;
+    const BALL_GROUND_FRICTION = 0.94;
+
+    // =========================================================================
+    // 2. 8 YILDIZ KARAKTER VERİTABANI (16-BİT PİKSEL ÖZELLİKLERİ)
+    // =========================================================================
+    const PLAYERS_DB = [
+      {
+        id: 'messi',
+        name: 'MESSI',
+        club: 'INTER MIAMI',
+        skin: '#f5c6a5',
+        skinShade: '#d99e77',
+        hair: '#4a2e1b',
+        hairHighlight: '#6b442a',
+        hairStyle: 'messi',
+        beard: '#5c3a21',
+        bootPrimary: '#ff4da6',
+        bootSecondary: '#ffffff',
+        eyeColor: '#2b1b10',
+        rating: 94
+      },
+      {
+        id: 'ronaldo',
+        name: 'RONALDO',
+        club: 'AL NASSR',
+        skin: '#e8b38c',
+        skinShade: '#c78c63',
+        hair: '#1a1614',
+        hairHighlight: '#3b322e',
+        hairStyle: 'ronaldo',
+        beard: null,
+        bootPrimary: '#facc15',
+        bootSecondary: '#111827',
+        eyeColor: '#1a120b',
+        rating: 93
+      },
+      {
+        id: 'haaland',
+        name: 'HAALAND',
+        club: 'MAN CITY',
+        skin: '#ffe0c8',
+        skinShade: '#e3b898',
+        hair: '#f3d459',
+        hairHighlight: '#fff099',
+        hairStyle: 'haaland',
+        beard: null,
+        bootPrimary: '#38bdf8',
+        bootSecondary: '#0f172a',
+        eyeColor: '#2563eb',
+        rating: 93
+      },
+      {
+        id: 'mbappe',
+        name: 'MBAPPE',
+        club: 'REAL MADRID',
+        skin: '#8d5536',
+        skinShade: '#6b3e26',
+        hair: '#141414',
+        hairHighlight: '#2c2c2c',
+        hairStyle: 'mbappe',
+        beard: '#1c1816',
+        bootPrimary: '#f97316',
+        bootSecondary: '#ffffff',
+        eyeColor: '#1a120b',
+        rating: 94
+      },
+      {
+        id: 'neymar',
+        name: 'NEYMAR',
+        club: 'SANTOS',
+        skin: '#d99f77',
+        skinShade: '#b57b54',
+        hair: '#eab308',
+        hairHighlight: '#fef08a',
+        hairStyle: 'neymar',
+        beard: '#2e221b',
+        bootPrimary: '#ec4899',
+        bootSecondary: '#facc15',
+        eyeColor: '#2d3b2d',
+        rating: 91
+      },
+      {
+        id: 'salah',
+        name: 'SALAH',
+        club: 'LIVERPOOL',
+        skin: '#c4865e',
+        skinShade: '#9e6542',
+        hair: '#171412',
+        hairHighlight: '#332b26',
+        hairStyle: 'salah',
+        beard: '#171412',
+        bootPrimary: '#ef4444',
+        bootSecondary: '#ffffff',
+        eyeColor: '#1a120b',
+        rating: 92
+      },
+      {
+        id: 'bellingham',
+        name: 'BELLINGHAM',
+        club: 'REAL MADRID',
+        skin: '#a36b49',
+        skinShade: '#7d4d30',
+        hair: '#171515',
+        hairHighlight: '#332e2e',
+        hairStyle: 'bellingham',
+        beard: null,
+        bootPrimary: '#ffffff',
+        bootSecondary: '#111827',
+        eyeColor: '#1a120b',
+        rating: 92
+      },
+      {
+        id: 'arda',
+        name: 'ARDA GULER',
+        club: 'REAL MADRID',
+        skin: '#f7ceb2',
+        skinShade: '#d9a482',
+        hair: '#3d2516',
+        hairHighlight: '#613c24',
+        hairStyle: 'arda',
+        beard: null,
+        bootPrimary: '#dc2626',
+        bootSecondary: '#ffffff',
+        eyeColor: '#2e1d12',
+        rating: 90
+      }
+    ];
+
+    // =========================================================================
+    // 3. 16-BİT RETRO SES SENTEZLEYİCİ (WEB AUDIO API)
+    // =========================================================================
+    class RetroAudio {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+      playTone(freq, endFreq, duration, type = 'square', gainVal = 0.08) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+        if (endFreq) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), this.ctx.currentTime + duration);
+        }
+        gain.gain.setValueAtTime(gainVal, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + duration);
+      }
+      playKick() {
+        this.playTone(190, 65, 0.14, 'square', 0.12);
+      }
+      playBounce() {
+        this.playTone(135, 85, 0.08, 'triangle', 0.09);
+      }
+      playHeadHit() {
+        this.playTone(230, 120, 0.09, 'square', 0.08);
+      }
+      playPostHit() {
+        this.playTone(620, 410, 0.22, 'sawtooth', 0.13);
+      }
+      playJump() {
+        this.playTone(160, 340, 0.12, 'square', 0.06);
+      }
+      playWhistle() {
+        this.playTone(2400, 2250, 0.25, 'sine', 0.07);
+        setTimeout(() => this.playTone(2450, 2100, 0.35, 'sine', 0.07), 180);
+      }
+      playGoal() {
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((n, idx) => {
+          setTimeout(() => this.playTone(n, n * 1.02, 0.22, 'square', 0.1), idx * 110);
+        });
+      }
+    }
+    const audio = new RetroAudio();
+
+    // =========================================================================
+    // 4. OYUN DEĞİŞKENLERİ, SEYİRCİLER, AĞLAR VE OYUNCULAR
+    // =========================================================================
+    let currentState = GAME_STATE.MENU;
+    let gameMode = 'CPU'; // 'PVP', 'CPU', 'UCL', 'ONLINE'
+    let menuIndex = 0;
+
+    // =========================================================================
+    // ONLINE MULTIPLAYER (WEBRTC / PEERJS) YÖNETİCİSİ
+    // =========================================================================
+    const online = {
+      active: false,
+      isHost: false,
+      peer: null,
+      conn: null,
+      roomCode: '',
+      remoteCtrl: { left: false, right: false, jump: false, kick: false },
+      remoteReady: false,
+      localReady: false
+    };
+
+    const onlineOverlay = document.getElementById('online-overlay');
+    const onlineTitle = document.getElementById('online-title');
+    const onlineStatus = document.getElementById('online-status');
+    const roomCodeDisplay = document.getElementById('room-code-display');
+    const roomCodeInput = document.getElementById('room-code-input');
+    const btnCopyCode = document.getElementById('btn-copy-code');
+    const btnConnectRoom = document.getElementById('btn-connect-room');
+    const btnCloseOnline = document.getElementById('btn-close-online');
+
+    function closeOnlineModal(resetToMenu = true) {
+      onlineOverlay.style.display = 'none';
+      if (online.conn) {
+        try { online.conn.close(); } catch (e) {}
+        online.conn = null;
+      }
+      if (online.peer) {
+        try { online.peer.destroy(); } catch (e) {}
+        online.peer = null;
+      }
+      online.active = false;
+      online.isHost = false;
+      online.remoteReady = false;
+      online.localReady = false;
+      if (resetToMenu) {
+        currentState = GAME_STATE.MENU;
+      }
+    }
+
+    btnCloseOnline.addEventListener('click', () => closeOnlineModal(true));
+
+    btnCopyCode.addEventListener('click', () => {
+      const temp = document.createElement('textarea');
+      temp.value = online.roomCode;
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      document.body.removeChild(temp);
+      onlineStatus.textContent = 'KOD KOPYALANDI! ARKADASINA GONDER.';
+    });
+
+    function setupPeerConnection(conn) {
+      online.conn = conn;
+      conn.on('open', () => {
+        online.active = true;
+        online.remoteReady = false;
+        online.localReady = false;
+        onlineOverlay.style.display = 'none';
+        gameMode = 'ONLINE';
+        selectPhase = online.isHost ? 1 : 2;
+        currentState = GAME_STATE.SELECT;
+        audio.playWhistle();
+      });
+
+      conn.on('data', (msg) => {
+        if (!msg || typeof msg !== 'object') return;
+        if (msg.type === 'SELECT_UPDATE') {
+          if (online.isHost) {
+            p2Index = msg.charIndex;
+            online.remoteReady = !!msg.ready;
+          } else {
+            p1Index = msg.charIndex;
+            online.remoteReady = !!msg.ready;
+          }
+          if (online.isHost && online.localReady && online.remoteReady) {
+            conn.send({ type: 'START_MATCH', p1Index, p2Index });
+            startMatch();
+          }
+        } else if (msg.type === 'START_MATCH') {
+          p1Index = msg.p1Index;
+          p2Index = msg.p2Index;
+          startMatch();
+        } else if (msg.type === 'INPUT') {
+          online.remoteCtrl = msg.ctrl;
+        } else if (msg.type === 'STATE_SYNC' && !online.isHost) {
+          applyHostSnapshot(msg.snap);
+        } else if (msg.type === 'REMATCH') {
+          if (online.isHost) {
+            startMatch();
+            conn.send({ type: 'START_MATCH', p1Index, p2Index });
+          }
+        }
+      });
+
+      conn.on('close', () => {
+        if (online.active) {
+          spawnFloatingText(WORLD_W / 2, 200, 'BAGLANTI KOPTU!', '#ef4444');
+          setTimeout(() => closeOnlineModal(true), 1200);
+        }
+      });
+    }
+
+    function openHostRoom() {
+      if (typeof Peer === 'undefined') {
+        onlineOverlay.style.display = 'block';
+        onlineTitle.textContent = 'BAGLANTI HATASI';
+        onlineStatus.textContent = 'INTERNET BAGLANTISI GEREKLI!';
+        roomCodeDisplay.style.display = 'none';
+        roomCodeInput.style.display = 'none';
+        btnCopyCode.style.display = 'none';
+        btnConnectRoom.style.display = 'none';
+        return;
+      }
+      closeOnlineModal(false);
+      online.isHost = true;
+      const code = Math.random().toString(36).substring(2, 6).toUpperCase();
+      online.roomCode = code;
+
+      onlineOverlay.style.display = 'block';
+      onlineTitle.textContent = 'ONLINE ODA KURULDU';
+      onlineStatus.textContent = 'ODA ACILIYOR...';
+      roomCodeDisplay.style.display = 'block';
+      roomCodeDisplay.textContent = code;
+      roomCodeInput.style.display = 'none';
+      btnCopyCode.style.display = 'inline-block';
+      btnConnectRoom.style.display = 'none';
+
+      const peer = new Peer('kafatopu-16bit-' + code);
+      online.peer = peer;
+
+      peer.on('open', () => {
+        onlineStatus.textContent = 'BU KODU ARKADASINA VER, BEKLENIYOR...';
+      });
+
+      peer.on('connection', (conn) => {
+        onlineStatus.textContent = 'RAKIP BAGLANDI! BASLIYOR...';
+        setupPeerConnection(conn);
+      });
+
+      peer.on('error', () => {
+        onlineStatus.textContent = 'ODA OLUSTURULAMADI, TEKRAR DENE.';
+      });
+    }
+
+    function openJoinRoom() {
+      if (typeof Peer === 'undefined') {
+        onlineOverlay.style.display = 'block';
+        onlineTitle.textContent = 'BAGLANTI HATASI';
+        onlineStatus.textContent = 'INTERNET BAGLANTISI GEREKLI!';
+        return;
+      }
+      closeOnlineModal(false);
+      online.isHost = false;
+
+      onlineOverlay.style.display = 'block';
+      onlineTitle.textContent = 'ODAYA KATIL';
+      onlineStatus.textContent = 'ARKADASININ VERDIGI 4 HANELI KODU YAZ:';
+      roomCodeDisplay.style.display = 'none';
+      roomCodeInput.style.display = 'block';
+      roomCodeInput.value = '';
+      btnCopyCode.style.display = 'none';
+      btnConnectRoom.style.display = 'inline-block';
+      setTimeout(() => roomCodeInput.focus(), 50);
+    }
+
+    function connectToHostCode() {
+      const code = roomCodeInput.value.trim().toUpperCase();
+      if (code.length < 4) {
+        onlineStatus.textContent = 'LUTFEN 4 HANELI KODU GIR!';
+        return;
+      }
+      onlineStatus.textContent = 'ODAYA BAGLANILIYOR...';
+      const peer = new Peer();
+      online.peer = peer;
+      peer.on('open', () => {
+        const conn = peer.connect('kafatopu-16bit-' + code, { reliable: true });
+        setupPeerConnection(conn);
+      });
+      peer.on('error', () => {
+        onlineStatus.textContent = 'ODA BULUNAMADI! KODU KONTROL ET.';
+      });
+    }
+
+    btnConnectRoom.addEventListener('click', connectToHostCode);
+    roomCodeInput.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') connectToHostCode();
+    });
+
+    function buildHostSnapshot() {
+      return {
+        state: currentState,
+        s1: score1,
+        s2: score2,
+        t: matchTimer,
+        ls: lastScorer,
+        evId: activeEvent.data ? activeEvent.data.id : null,
+        evTimer: activeEvent.timer,
+        p1: { x: p1.x, y: p1.y, vx: p1.vx, vy: p1.vy, f: p1.facing, kp: p1.kickProgress, hr: p1.hitReactTimer, cb: p1.celebrateTimer },
+        p2: { x: p2.x, y: p2.y, vx: p2.vx, vy: p2.vy, f: p2.facing, kp: p2.kickProgress, hr: p2.hitReactTimer, cb: p2.celebrateTimer },
+        b: { x: ball.x, y: ball.y, vx: ball.vx, vy: ball.vy, a: ball.angle }
+      };
+    }
+
+    function applyHostSnapshot(snap) {
+      if (!snap) return;
+      if (currentState !== snap.state) {
+        if (snap.state === GAME_STATE.GOAL_CELEBRATION) {
+          audio.playGoal();
+          spawnConfetti(55);
+          if (snap.ls === 1) rightNet.waveAmp = 22;
+          else leftNet.waveAmp = 22;
+        } else if (snap.state === GAME_STATE.MATCH_OVER) {
+          audio.playWhistle();
+        }
+        currentState = snap.state;
+      }
+      score1 = snap.s1;
+      score2 = snap.s2;
+      matchTimer = snap.t;
+      lastScorer = snap.ls;
+
+      if (snap.evId) {
+        activeEvent.data = RANDOM_EVENTS.find(e => e.id === snap.evId) || null;
+        activeEvent.timer = snap.evTimer;
+      } else {
+        activeEvent.data = null;
+        activeEvent.timer = 0;
+      }
+
+      p1.x = snap.p1.x; p1.y = snap.p1.y; p1.vx = snap.p1.vx; p1.vy = snap.p1.vy;
+      p1.facing = snap.p1.f; p1.kickProgress = snap.p1.kp; p1.hitReactTimer = snap.p1.hr; p1.celebrateTimer = snap.p1.cb;
+
+      p2.x = snap.p2.x; p2.y = snap.p2.y; p2.vx = snap.p2.vx; p2.vy = snap.p2.vy;
+      p2.facing = snap.p2.f; p2.kickProgress = snap.p2.kp; p2.hitReactTimer = snap.p2.hr; p2.celebrateTimer = snap.p2.cb;
+
+      ball.x = snap.b.x; ball.y = snap.b.y; ball.vx = snap.b.vx; ball.vy = snap.b.vy; ball.angle = snap.b.a;
+    }
+
+    let p1Index = 7; // Varsayılan: Arda Güler
+    let p2Index = 0; // Varsayılan: Messi
+    let selectPhase = 1;
+
+    let score1 = 0;
+    let score2 = 0;
+    let matchTimer = 60;
+    let timerAccum = 0;
+    let goalCelebrateTimer = 0;
+    let lastScorer = 1;
+    let screenShake = 0;
+    let cameraX = 0;
+    let globalTime = 0;
+
+    let particles = [];
+    let floatingTexts = [];
+    let confetti = [];
+
+    // =========================================================================
+    // RASTGELE STADYUM OLAYLARI (RANDOM EVENTS - SPORTS HEADS HEYECANI!)
+    // =========================================================================
+    const RANDOM_EVENTS = [
+      { id: 'BIG_GOAL', name: 'DEV KALELER!', color: '#facc15', desc: 'KALELER BUYUDU!' },
+      { id: 'FIRE_BALL', name: 'ATES TOPU!', color: '#f97316', desc: 'SUTLAR ALEV ALDI!' },
+      { id: 'ICE_PITCH', name: 'BUZ ZEMIN!', color: '#38bdf8', desc: 'SAHA BUZ TUTTU!' },
+      { id: 'MOON_JUMP', name: 'SUPER ZIPLAMA!', color: '#a855f7', desc: 'YERCEKIMI AZALDI!' },
+      { id: 'MINI_BALL', name: 'PINPON TOPU!', color: '#4ade80', desc: 'KUCUK VE HIZLI TOP!' }
+    ];
+
+    const activeEvent = {
+      data: null,
+      timer: 0,
+      nextSpawnTimer: 480 // İlk olay 8. saniyede gelir
+    };
+
+    // Şampiyonlar Ligi Turnuva Durumu
+    const uclTournament = {
+      roundIndex: 0,
+      roundNames: ['CEYREK FINAL', 'YARI FINAL', 'FINAL'],
+      opponents: [5, 2, 1],
+      eliminated: false,
+      champion: false
+    };
+
+    // Dalgalanan Kale Ağları ve Direk Durumu
+    const leftNet = {
+      x: LEFT_GOAL_X,
+      isLeft: true,
+      waveAmp: 0,
+      waveTime: 0,
+      postFlash: 0,
+      postShake: 0
+    };
+    const rightNet = {
+      x: RIGHT_GOAL_X,
+      isLeft: false,
+      waveAmp: 0,
+      waveTime: 0,
+      postFlash: 0,
+      postShake: 0
+    };
+
+    // Renkli ve Hareketli Tribün Taraftarları (Bayrak sallayan, Meksika dalgası yapan!)
+    const spectators = [];
+    (function initSpectators() {
+      const shirtColors = ['#ef4444', '#3b82f6', '#facc15', '#22c55e', '#f97316', '#ec4899', '#ffffff', '#a855f7'];
+      const skinColors = ['#f5c6a5', '#e8b38c', '#c4865e', '#8d5536', '#ffe0c8'];
+      for (let row = 0; row < 4; row++) {
+        const yBase = 178 + row * 34;
+        for (let x = 22; x < WORLD_W - 22; x += 22) {
+          const r = Math.random();
+          spectators.push({
+            x: x + (row % 2) * 10,
+            y: yBase,
+            shirt: shirtColors[Math.floor(Math.random() * shirtColors.length)],
+            skin: skinColors[Math.floor(Math.random() * skinColors.length)],
+            phase: Math.random() * Math.PI * 2,
+            speed: 0.07 + Math.random() * 0.05,
+            propType: r < 0.22 ? 'scarf' : r < 0.36 ? 'flag' : r < 0.46 ? 'foam' : 'none',
+            propColor: shirtColors[Math.floor(Math.random() * shirtColors.length)]
+          });
+        }
+      }
+    })();
+
+    function createPlayerEntity(isLeft, dbIndex) {
+      return {
+        isLeft,
+        data: PLAYERS_DB[dbIndex],
+        x: isLeft ? 320 : WORLD_W - 320,
+        y: GROUND_Y,
+        vx: 0,
+        vy: 0,
+        facing: isLeft ? 1 : -1,
+        headRadius: 21,
+        onGround: true,
+        kickProgress: 0,
+        kickHeld: false,
+        justKickedTimer: 0,
+        hitReactTimer: 0,
+        celebrateTimer: 0
+      };
+    }
+
+    let p1 = createPlayerEntity(true, p1Index);
+    let p2 = createPlayerEntity(false, p2Index);
+
+    const ball = {
+      x: WORLD_W / 2,
+      y: 220,
+      vx: 0,
+      vy: 0,
+      radius: 13,
+      angle: 0,
+      spin: 0
+    };
+
+    function spawnParticles(x, y, count, colors) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 1.5 + Math.random() * 4.5;
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 1.5,
+          size: 3 + Math.floor(Math.random() * 4),
+          color: colors[Math.floor(Math.random() * colors.length)],
+          life: 18 + Math.floor(Math.random() * 14)
+        });
+      }
+    }
+
+    function spawnFloatingText(x, y, text, color = '#facc15') {
+      floatingTexts.push({
+        x,
+        y,
+        vy: -1.1,
+        text,
+        color,
+        life: 38
+      });
+    }
+
+    function spawnConfetti(count = 55) {
+      const cols = ['#facc15', '#ef4444', '#38bdf8', '#4ade80', '#f472b6', '#ffffff'];
+      for (let i = 0; i < count; i++) {
+        confetti.push({
+          x: Math.random() * WORLD_W,
+          y: 120 + Math.random() * 140,
+          vx: (Math.random() - 0.5) * 4,
+          vy: -2 - Math.random() * 3,
+          w: 6,
+          h: 4,
+          color: cols[Math.floor(Math.random() * cols.length)],
+          phase: Math.random() * 6,
+          life: 90 + Math.floor(Math.random() * 45)
+        });
+      }
+    }
+
+    function getCurrentGoalHeight() {
+      return activeEvent.data && activeEvent.data.id === 'BIG_GOAL' ? 182 : GOAL_HEIGHT;
+    }
+
+    function getCurrentCrossbarY() {
+      return GROUND_Y - getCurrentGoalHeight();
+    }
+
+    function getCurrentBallRadius() {
+      return activeEvent.data && activeEvent.data.id === 'MINI_BALL' ? 9 : 13;
+    }
+
+    function resetPositionsAfterGoal(kickoffLeft = true) {
+      p1.x = 320;
+      p1.y = GROUND_Y;
+      p1.vx = 0;
+      p1.vy = 0;
+      p1.facing = 1;
+      p1.onGround = true;
+      p1.kickProgress = 0;
+      p1.kickHeld = false;
+      p1.justKickedTimer = 0;
+      p1.hitReactTimer = 0;
+      p1.celebrateTimer = 0;
+
+      p2.x = WORLD_W - 320;
+      p2.y = GROUND_Y;
+      p2.vx = 0;
+      p2.vy = 0;
+      p2.facing = -1;
+      p2.onGround = true;
+      p2.kickProgress = 0;
+      p2.kickHeld = false;
+      p2.justKickedTimer = 0;
+      p2.hitReactTimer = 0;
+      p2.celebrateTimer = 0;
+
+      ball.x = WORLD_W / 2;
+      ball.y = 210;
+      ball.vx = kickoffLeft ? -1.4 : 1.4;
+      ball.vy = -1.5;
+      ball.spin = 0;
+    }
+
+    function startMatch() {
+      p1 = createPlayerEntity(true, p1Index);
+      p2 = createPlayerEntity(false, p2Index);
+      score1 = 0;
+      score2 = 0;
+      matchTimer = 60;
+      timerAccum = 0;
+      particles = [];
+      floatingTexts = [];
+      confetti = [];
+      activeEvent.data = null;
+      activeEvent.timer = 0;
+      activeEvent.nextSpawnTimer = 420;
+      resetPositionsAfterGoal(Math.random() < 0.5);
+      cameraX = 0;
+      currentState = GAME_STATE.PLAYING;
+      audio.playWhistle();
+    }
+
+    function initUCLTournament() {
+      const pool = PLAYERS_DB.map((_, idx) => idx).filter(idx => idx !== p1Index);
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
+      uclTournament.roundIndex = 0;
+      uclTournament.opponents = [pool[0], pool[1], pool[2]];
+      uclTournament.eliminated = false;
+      uclTournament.champion = false;
+      p2Index = uclTournament.opponents[0];
+      currentState = GAME_STATE.UCL_BRACKET;
+    }
+
+    // =========================================================================
+    // 5. KLAVYE, FARE VE DOKUNMATİK KONTROLLER
+    // =========================================================================
+    const keys = {};
+    const touchState = { left: false, right: false, jump: false, kick: false };
+
+    window.addEventListener('keydown', (e) => {
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+        e.preventDefault();
+      }
+      if (!keys[e.code]) {
+        keys[e.code] = true;
+        handleMenuKeyPress(e.code);
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      keys[e.code] = false;
+    });
+
+    function handleMenuKeyPress(code) {
+      if (onlineOverlay.style.display === 'block') return;
+      audio.init();
+      const isConfirm = code === 'Enter' || code === 'NumpadEnter' || code === 'Space';
+
+      if (currentState === GAME_STATE.MENU) {
+        if (code === 'ArrowUp' || code === 'KeyW') {
+          menuIndex = (menuIndex + 4) % 5;
+          audio.playBounce();
+        } else if (code === 'ArrowDown' || code === 'KeyS') {
+          menuIndex = (menuIndex + 1) % 5;
+          audio.playBounce();
+        } else if (isConfirm) {
+          audio.playKick();
+          if (menuIndex === 3) {
+            openHostRoom();
+            return;
+          } else if (menuIndex === 4) {
+            openJoinRoom();
+            return;
+          }
+          gameMode = menuIndex === 0 ? 'PVP' : menuIndex === 1 ? 'CPU' : 'UCL';
+          selectPhase = 1;
+          currentState = GAME_STATE.SELECT;
+        }
+        return;
+      }
+
+      if (currentState === GAME_STATE.SELECT) {
+        if (code === 'Escape') {
+          if (gameMode === 'ONLINE') closeOnlineModal(true);
+          else currentState = GAME_STATE.MENU;
+          return;
+        }
+        if (gameMode === 'ONLINE' && online.localReady) return;
+
+        const moveGrid = (delta) => {
+          if (selectPhase === 1) {
+            p1Index = (p1Index + delta + PLAYERS_DB.length) % PLAYERS_DB.length;
+          } else {
+            p2Index = (p2Index + delta + PLAYERS_DB.length) % PLAYERS_DB.length;
+          }
+          audio.playBounce();
+          if (gameMode === 'ONLINE' && online.conn) {
+            online.conn.send({
+              type: 'SELECT_UPDATE',
+              charIndex: online.isHost ? p1Index : p2Index,
+              ready: false
+            });
+          }
+        };
+
+        if (code === 'ArrowLeft' || code === 'KeyA') moveGrid(-1);
+        else if (code === 'ArrowRight' || code === 'KeyD') moveGrid(1);
+        else if (code === 'ArrowUp' || code === 'KeyW') moveGrid(-4);
+        else if (code === 'ArrowDown' || code === 'KeyS') moveGrid(4);
+        else if (isConfirm) {
+          audio.playKick();
+          if (gameMode === 'ONLINE') {
+            online.localReady = true;
+            if (online.conn) {
+              online.conn.send({
+                type: 'SELECT_UPDATE',
+                charIndex: online.isHost ? p1Index : p2Index,
+                ready: true
+              });
+            }
+            if (online.isHost && online.remoteReady && online.conn) {
+              online.conn.send({ type: 'START_MATCH', p1Index, p2Index });
+              startMatch();
+            }
+          } else if (gameMode === 'UCL') {
+            initUCLTournament();
+          } else if (selectPhase === 1) {
+            selectPhase = 2;
+            if (p2Index === p1Index) {
+              p2Index = (p1Index + 1) % PLAYERS_DB.length;
+            }
+          } else {
+            startMatch();
+          }
+        }
+        return;
+      }
+
+      if (currentState === GAME_STATE.UCL_BRACKET && isConfirm) {
+        audio.playKick();
+        if (uclTournament.champion || uclTournament.eliminated) {
+          currentState = GAME_STATE.MENU;
+        } else {
+          p2Index = uclTournament.opponents[uclTournament.roundIndex];
+          startMatch();
+        }
+        return;
+      }
+
+      if (currentState === GAME_STATE.MATCH_OVER && isConfirm) {
+        audio.playKick();
+        if (gameMode === 'ONLINE') {
+          if (online.isHost && online.conn) {
+            startMatch();
+            online.conn.send({ type: 'START_MATCH', p1Index, p2Index });
+          } else if (online.conn) {
+            online.conn.send({ type: 'REMATCH' });
+          }
+        } else if (gameMode === 'UCL') {
+          if (score1 > score2) {
+            if (uclTournament.roundIndex >= 2) {
+              uclTournament.champion = true;
+            } else {
+              uclTournament.roundIndex++;
+            }
+          } else {
+            uclTournament.eliminated = true;
+          }
+          currentState = GAME_STATE.UCL_BRACKET;
+        } else {
+          currentState = GAME_STATE.MENU;
+        }
+      }
+    }
+
+    canvas.addEventListener('click', (e) => {
+      if (onlineOverlay.style.display === 'block') return;
+      audio.init();
+      const rect = canvas.getBoundingClientRect();
+      const mx = ((e.clientX - rect.left) / rect.width) * VIEW_W;
+      const my = ((e.clientY - rect.top) / rect.height) * VIEW_H;
+
+      if (currentState === GAME_STATE.MENU) {
+        for (let idx = 0; idx < 5; idx++) {
+          const bx = (VIEW_W - 440) / 2;
+          const by = 148 + idx * 50;
+          if (mx >= bx && mx <= bx + 440 && my >= by && my <= by + 40) {
+            menuIndex = idx;
+            handleMenuKeyPress('Enter');
+            break;
+          }
+        }
+      } else if (currentState === GAME_STATE.SELECT) {
+        const cols = 4;
+        const cardW = 195;
+        const cardH = 175;
+        const gapX = 22;
+        const gapY = 20;
+        const startX = (VIEW_W - (cols * cardW + (cols - 1) * gapX)) / 2;
+        const startY = 96;
+        PLAYERS_DB.forEach((_, idx) => {
+          const col = idx % cols;
+          const row = Math.floor(idx / cols);
+          const cx = startX + col * (cardW + gapX);
+          const cy = startY + row * (cardH + gapY);
+          if (mx >= cx && mx <= cx + cardW && my >= cy && my <= cy + cardH) {
+            if (selectPhase === 1) p1Index = idx;
+            else p2Index = idx;
+            handleMenuKeyPress('Enter');
+          }
+        });
+      } else if (currentState === GAME_STATE.UCL_BRACKET || currentState === GAME_STATE.MATCH_OVER) {
+        handleMenuKeyPress('Enter');
+      }
+    });
+
+    function bindTouchBtn(id, prop) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const onStart = (e) => {
+        e.preventDefault();
+        audio.init();
+        touchState[prop] = true;
+        if (prop === 'kick' && currentState !== GAME_STATE.PLAYING) {
+          handleMenuKeyPress('Space');
+        }
+      };
+      const onEnd = (e) => {
+        e.preventDefault();
+        touchState[prop] = false;
+      };
+      el.addEventListener('touchstart', onStart, { passive: false });
+      el.addEventListener('touchend', onEnd, { passive: false });
+      el.addEventListener('mousedown', onStart);
+      el.addEventListener('mouseup', onEnd);
+    }
+    bindTouchBtn('btn-left', 'left');
+    bindTouchBtn('btn-right', 'right');
+    bindTouchBtn('btn-jump', 'jump');
+    bindTouchBtn('btn-kick', 'kick');
+
+    // =========================================================================
+    // 6. YAPAY ZEKA (CPU) KONTROLCÜSÜ
+    // =========================================================================
+    function getCPUControls() {
+      const ctrl = { left: false, right: false, jump: false, kick: false };
+      const difficulty = gameMode === 'UCL' ? 0.85 + uclTournament.roundIndex * 0.08 : 0.88;
+      const targetX = ball.x + 22;
+
+      if (p2.x > targetX + 12) {
+        ctrl.left = true;
+      } else if (p2.x < targetX - 18 && p2.x < RIGHT_GOAL_X - 36) {
+        ctrl.right = true;
+      }
+
+      const distToBall = Math.hypot(ball.x - p2.x, ball.y - (p2.y - 24));
+      if (distToBall < 85 && ball.y < p2.y - 36 && ball.y > p2.y - 125 && Math.random() < difficulty) {
+        ctrl.jump = true;
+      }
+      if (distToBall < 62 && ball.x <= p2.x + 12 && Math.random() < difficulty) {
+        ctrl.kick = true;
+      }
+      return ctrl;
+    }
+
+    // =========================================================================
+    // 7. FİZİK VE ÇARPIŞMA MOTORU (DOĞAL AYAK & TOP TEMASI)
+    // =========================================================================
+    function getBootHitbox(p) {
+      const angle = p.kickProgress * 1.15;
+      const swingX = Math.sin(angle) * 20;
+      const swingY = -Math.sin(angle) * 20;
+      const bx = p.x + p.facing * (6 + swingX);
+      const by = p.y - 8 + swingY;
+      return { x: bx, y: by, radius: 17, angle };
+    }
+
+    function updatePlayer(p, ctrl) {
+      const isIce = activeEvent.data && activeEvent.data.id === 'ICE_PITCH';
+      const isMoon = activeEvent.data && activeEvent.data.id === 'MOON_JUMP';
+
+      const moveSpeed = isIce ? 6.4 : 5.4;
+      const jumpPower = isMoon ? -12.2 : -9.6;
+      const playerGravity = isMoon ? 0.33 : 0.44;
+      const groundGrip = isIce ? 0.94 : 0.78;
+
+      if (ctrl.left) {
+        p.vx = isIce ? Math.max(-moveSpeed, p.vx - 0.55) : -moveSpeed;
+        p.facing = -1;
+      } else if (ctrl.right) {
+        p.vx = isIce ? Math.min(moveSpeed, p.vx + 0.55) : moveSpeed;
+        p.facing = 1;
+      } else {
+        p.vx *= groundGrip;
+        if (Math.abs(p.vx) < 0.15) p.vx = 0;
+      }
+
+      if (ctrl.jump && p.onGround) {
+        p.vy = jumpPower;
+        p.onGround = false;
+        audio.playJump();
+        spawnParticles(p.x, GROUND_Y - 2, 5, isIce ? ['#bae6fd', '#ffffff'] : ['#4ade80', '#bbf7d0']);
+      }
+
+      // Şut tuşuna basılı tutunca krampon kalkıp havada sabit kalır (top sektirme!)
+      if (ctrl.kick) {
+        if (!p.kickHeld) {
+          p.kickHeld = true;
+          p.justKickedTimer = 9;
+        }
+        p.kickProgress = Math.min(1, p.kickProgress + 0.15);
+      } else {
+        p.kickHeld = false;
+        p.kickProgress = Math.max(0, p.kickProgress - 0.16);
+      }
+
+      if (p.justKickedTimer > 0) p.justKickedTimer--;
+      if (p.hitReactTimer > 0) p.hitReactTimer--;
+      if (p.celebrateTimer > 0) p.celebrateTimer--;
+
+      p.vy += playerGravity;
+      p.x += p.vx;
+      p.y += p.vy;
+
+      if (p.y >= GROUND_Y) {
+        p.y = GROUND_Y;
+        p.vy = 0;
+        p.onGround = true;
+      }
+
+      const minX = LEFT_GOAL_X - 24;
+      const maxX = RIGHT_GOAL_X + 24;
+      if (p.x < minX) {
+        p.x = minX;
+        p.vx = 0;
+      }
+      if (p.x > maxX) {
+        p.x = maxX;
+        p.vx = 0;
+      }
+    }
+
+    function resolvePlayerToPlayerCollision() {
+      const dx = p2.x - p1.x;
+      const dy = (p2.y - 30) - (p1.y - 30);
+      const dist = Math.hypot(dx, dy);
+      const minDist = p1.headRadius + p2.headRadius + 2;
+
+      if (dist < minDist && dist > 0.001) {
+        const nx = dx / dist;
+        const overlap = (minDist - dist) * 0.5;
+        p1.x -= nx * overlap;
+        p2.x += nx * overlap;
+
+        // Top iki oyuncu arasında sıkıştıysa yukarı fırlat!
+        const midX = (p1.x + p2.x) * 0.5;
+        const midY = ((p1.y - 26) + (p2.y - 26)) * 0.5;
+        if (Math.hypot(ball.x - midX, ball.y - midY) < 42) {
+          ball.vy = -11.5;
+          ball.vx = (Math.random() - 0.5) * 6;
+          audio.playBounce();
+          spawnParticles(ball.x, ball.y, 10, ['#facc15', '#ffffff']);
+          spawnFloatingText(ball.x, ball.y - 20, 'SIKISTI!', '#facc15');
+        }
+      }
+    }
+
+    function resolveBallPlayerCollision(p) {
+      const rBall = getCurrentBallRadius();
+      const isFire = activeEvent.data && activeEvent.data.id === 'FIRE_BALL';
+
+      // 1) Kafa Çarpışması + Aktif Kafa Vuruşu
+      const headX = p.x;
+      const headY = p.y - 33;
+      const dxH = ball.x - headX;
+      const dyH = ball.y - headY;
+      const distH = Math.hypot(dxH, dyH);
+      const minDistH = p.headRadius + rBall;
+
+      if (distH < minDistH && distH > 0.001) {
+        const nx = dxH / distH;
+        const ny = dyH / distH;
+        const overlap = minDistH - distH;
+        ball.x += nx * (overlap + 1.5);
+        ball.y += ny * (overlap + 1.5);
+
+        p.hitReactTimer = 18;
+        audio.playHeadHit();
+
+        // Top kafa hizasındayken Şut tuşuna basıldıysa Aktif Kafa Vuruşu!
+        if (p.justKickedTimer > 0) {
+          p.justKickedTimer = 0;
+          const headShotSpd = isFire ? 17.5 : 10.6;
+          ball.vx = p.facing * headShotSpd + p.vx * 0.3;
+          ball.vy = isFire ? -2.6 : -3.8 + Math.min(0, p.vy * 0.35);
+          ball.spin = p.facing * 0.28;
+          screenShake = isFire ? 9 : 3;
+          spawnParticles(ball.x, ball.y, isFire ? 18 : 10, isFire ? ['#ef4444', '#f97316', '#facc15'] : ['#ffffff', '#38bdf8']);
+          spawnFloatingText(ball.x, ball.y - 18, isFire ? 'ATES KAFA!' : 'KAFA VURUSU!', isFire ? '#f97316' : '#38bdf8');
+          return;
+        }
+
+        // Ateş topu rakibe sert çarparsa oyuncuyu hafifçe geri savurur ve yakar!
+        if (isFire && Math.hypot(ball.vx, ball.vy) > 10 && Math.sign(ball.vx) !== p.facing) {
+          p.vx = Math.sign(ball.vx) * 8.5;
+          p.vy = -4.5;
+          p.onGround = false;
+          screenShake = 8;
+          spawnParticles(p.x, p.y - 30, 14, ['#ef4444', '#f97316', '#facc15']);
+          spawnFloatingText(p.x, p.y - 58, 'YANDI!', '#ef4444');
+        }
+
+        // Yapışmayan doğal kafa sekmesi
+        const relVx = ball.vx - p.vx;
+        const relVy = ball.vy - p.vy;
+        const velAlongNormal = relVx * nx + relVy * ny;
+
+        if (velAlongNormal < 0) {
+          const restitution = 0.68;
+          const j = -(1 + restitution) * velAlongNormal;
+          ball.vx += j * nx + p.vx * 0.35;
+          ball.vy += j * ny + p.vy * 0.25;
+        } else {
+          ball.vx += nx * 2.5 + p.vx * 0.3;
+          ball.vy += ny * 2.5;
+        }
+
+        // Minimum sekme enerjisi (kafaya yapışmayı önler)
+        if (Math.hypot(ball.vx, ball.vy) < 3.4) {
+          ball.vx = nx * 3.8 + p.vx * 0.25;
+          ball.vy = Math.min(-2.8, ny * 3.8);
+        }
+
+        const spd = Math.hypot(ball.vx, ball.vy);
+        if (spd > 11.5) {
+          ball.vx = (ball.vx / spd) * 11.5;
+          ball.vy = (ball.vy / spd) * 11.5;
+        }
+        ball.spin = (ball.vx - p.vx) * 0.04;
+        spawnParticles(ball.x - nx * rBall, ball.y - ny * rBall, 5, ['#ffffff', '#e2e8f0']);
+      }
+
+      // 2) Krampon / Ayak Çarpışması (Şut + Havada Top Sektirme + Doğal Top Sürme)
+      const boot = getBootHitbox(p);
+      const dxB = ball.x - boot.x;
+      const dyB = ball.y - boot.y;
+      const distB = Math.hypot(dxB, dyB);
+      const minDistB = boot.radius + rBall;
+
+      if (distB < minDistB && distB > 0.001) {
+        const nx = dxB / distB;
+        const ny = dyB / distB;
+        const overlap = minDistB - distB;
+        ball.x += nx * (overlap + 1.2);
+        ball.y += ny * (overlap + 1.2);
+
+        if (p.justKickedTimer > 0) {
+          // Şut tuşuna ilk basıldığı an: Düz ve sert füze şut!
+          p.justKickedTimer = 0;
+          const shotPower = isFire ? 23.0 : 14.5;
+          ball.vx = p.facing * shotPower + p.vx * 0.25;
+          ball.vy = isFire ? -2.8 : -4.2;
+          ball.spin = p.facing * 0.36;
+          audio.playKick();
+          screenShake = isFire ? 11 : 5;
+          spawnParticles(boot.x + p.facing * 10, boot.y, isFire ? 20 : 12, isFire ? ['#ef4444', '#f97316', '#facc15'] : ['#facc15', '#ffffff']);
+          spawnFloatingText(ball.x, ball.y - 16, isFire ? 'ROKET ATES!' : 'SUT!', isFire ? '#f97316' : '#facc15');
+        } else if (p.kickHeld && p.kickProgress > 0.45) {
+          // Tuşa basılı tutuluyorsa: Havada sabit kramponla top sektirme!
+          ball.vy = -6.4;
+          ball.vx = p.vx * 0.55 + p.facing * 1.1;
+          ball.spin = p.facing * 0.14;
+          audio.playBounce();
+          spawnParticles(boot.x, boot.y - 4, 4, ['#38bdf8', '#ffffff']);
+        } else {
+          // Pasif doğal ayak çarpışması (uçmadan esnek sekme + koşu momentumu)
+          const relVx = ball.vx - p.vx;
+          const relVy = ball.vy - p.vy;
+          const velAlongNormal = relVx * nx + relVy * ny;
+
+          if (velAlongNormal < 0) {
+            const j = -(1 + 0.55) * velAlongNormal;
+            ball.vx += j * nx + p.vx * 0.45;
+            ball.vy += j * ny + p.vy * 0.25;
+          } else {
+            ball.vx += nx * 1.8 + p.vx * 0.45;
+            ball.vy = Math.min(ball.vy, -1.6);
+          }
+
+          // Yerdeyken topun doğal şekilde oyuncunun önünde sürülmesi
+          if (ball.y > GROUND_Y - rBall - 12 && Math.abs(p.vx) > 0.5) {
+            ball.vx = p.vx * 1.18 + p.facing * 1.2;
+            ball.vy = Math.min(ball.vy, -1.8);
+          }
+
+          const maxTouchSpd = 9.2;
+          const curSpd = Math.hypot(ball.vx, ball.vy);
+          if (curSpd > maxTouchSpd) {
+            ball.vx = (ball.vx / curSpd) * maxTouchSpd;
+            ball.vy = (ball.vy / curSpd) * maxTouchSpd;
+          }
+          ball.spin = ball.vx * 0.04;
+          audio.playBounce();
+        }
+      }
+    }
+
+    function resolveCrossbarCollision(goalX, isLeft) {
+      const rBall = getCurrentBallRadius();
+      const cbY = getCurrentCrossbarY();
+      const dx = ball.x - goalX;
+      const dy = ball.y - cbY;
+      const dist = Math.hypot(dx, dy);
+      const minDist = rBall + 7;
+
+      if (dist < minDist && dist > 0.001) {
+        const nx = dx / dist;
+        const ny = dy / dist;
+        ball.x = goalX + nx * (minDist + 1.5);
+        ball.y = cbY + ny * (minDist + 1.5);
+
+        const dot = ball.vx * nx + ball.vy * ny;
+        if (dot < 0) {
+          ball.vx = (ball.vx - 2 * dot * nx) * 0.85;
+          ball.vy = (ball.vy - 2 * dot * ny) * 0.85;
+        }
+        if (Math.hypot(ball.vx, ball.vy) < 4.5) {
+          ball.vx = nx * 5.2;
+          ball.vy = ny * 5.2;
+        }
+
+        const netObj = isLeft ? leftNet : rightNet;
+        netObj.postFlash = 16;
+        netObj.postShake = 12;
+        netObj.waveAmp = 6;
+        screenShake = 6;
+        audio.playPostHit();
+        spawnParticles(goalX, cbY, 14, ['#facc15', '#ffffff', '#ef4444']);
+        spawnFloatingText(goalX + (isLeft ? 20 : -20), cbY - 14, 'DIREK!', '#facc15');
+      }
+    }
+
+    function updateRandomEvents() {
+      if (activeEvent.data) {
+        activeEvent.timer--;
+        if (activeEvent.timer <= 0) {
+          spawnFloatingText(WORLD_W / 2, 165, activeEvent.data.name + ' BITTI', '#cbd5e1');
+          activeEvent.data = null;
+          activeEvent.nextSpawnTimer = 540 + Math.floor(Math.random() * 240);
+        }
+      } else {
+        activeEvent.nextSpawnTimer--;
+        if (activeEvent.nextSpawnTimer <= 0 && matchTimer > 6) {
+          const chosen = RANDOM_EVENTS[Math.floor(Math.random() * RANDOM_EVENTS.length)];
+          activeEvent.data = chosen;
+          activeEvent.timer = 660; // 11 saniye sürer
+          screenShake = 6;
+          audio.playWhistle();
+          spawnParticles(WORLD_W / 2, 220, 24, [chosen.color, '#ffffff']);
+          spawnFloatingText(WORLD_W / 2, 175, chosen.name, chosen.color);
+        }
+      }
+    }
+
+    function updateBallAndEvents() {
+      const rBall = getCurrentBallRadius();
+      const cbY = getCurrentCrossbarY();
+      const isIce = activeEvent.data && activeEvent.data.id === 'ICE_PITCH';
+      const isMoon = activeEvent.data && activeEvent.data.id === 'MOON_JUMP';
+      const isFire = activeEvent.data && activeEvent.data.id === 'FIRE_BALL';
+      const isMini = activeEvent.data && activeEvent.data.id === 'MINI_BALL';
+
+      const grav = isMoon ? 0.14 : BALL_GRAVITY;
+      const bounceRest = isMini ? 0.86 : isIce ? 0.52 : BALL_RESTITUTION;
+      const groundFric = isIce ? 0.992 : BALL_GROUND_FRICTION;
+
+      ball.vy += grav;
+      ball.vx *= BALL_AIR_DRAG_X;
+      ball.vy *= BALL_AIR_DRAG_Y;
+
+      ball.x += ball.vx;
+      ball.y += ball.vy;
+      ball.angle += ball.spin;
+
+      if (isFire && Math.hypot(ball.vx, ball.vy) > 4 && Math.random() < 0.75) {
+        particles.push({
+          x: ball.x + (Math.random() - 0.5) * 8,
+          y: ball.y + (Math.random() - 0.5) * 8,
+          vx: -ball.vx * 0.15,
+          vy: -0.8 - Math.random(),
+          size: 4 + Math.floor(Math.random() * 4),
+          color: Math.random() < 0.5 ? '#f97316' : '#facc15',
+          life: 12
+        });
+      }
+
+      // Zemin sekmesi
+      if (ball.y + rBall >= GROUND_Y) {
+        ball.y = GROUND_Y - rBall;
+        if (Math.abs(ball.vy) > 1.2) {
+          ball.vy = -ball.vy * bounceRest;
+          audio.playBounce();
+        } else {
+          ball.vy = 0;
+        }
+        ball.vx *= groundFric;
+        ball.spin = ball.vx * 0.05;
+      }
+
+      // Tavan sınırı
+      if (ball.y - rBall < 36) {
+        ball.y = 36 + rBall;
+        ball.vy = Math.abs(ball.vy) * 0.6;
+      }
+
+      // Üst direk çarpışmaları
+      resolveCrossbarCollision(LEFT_GOAL_X, true);
+      resolveCrossbarCollision(RIGHT_GOAL_X, false);
+
+      // Kalenin üst çatısı (üst direk ile arka direk arasındaki yatay çatı) çarpışması
+      if (ball.y + rBall >= cbY - 6 && ball.y - rBall <= cbY + 6 && ball.vy > 0) {
+        if (ball.x >= LEFT_GOAL_X - GOAL_WIDTH && ball.x <= LEFT_GOAL_X) {
+          ball.y = cbY - 6 - rBall;
+          ball.vy = -Math.abs(ball.vy) * 0.65;
+          leftNet.waveAmp = 6;
+          audio.playBounce();
+        } else if (ball.x >= RIGHT_GOAL_X && ball.x <= RIGHT_GOAL_X + GOAL_WIDTH) {
+          ball.y = cbY - 6 - rBall;
+          ball.vy = -Math.abs(ball.vy) * 0.65;
+          rightNet.waveAmp = 6;
+          audio.playBounce();
+        }
+      }
+
+      // Kale içi arka ağ ve yan duvar sınırları (Sadece top gerçekten kalenin içindeyse!)
+      if (ball.y - rBall >= cbY) {
+        if (ball.x - rBall < LEFT_GOAL_X - GOAL_WIDTH) {
+          ball.x = LEFT_GOAL_X - GOAL_WIDTH + rBall;
+          ball.vx = Math.abs(ball.vx) * 0.45;
+          leftNet.waveAmp = 14;
+        }
+        if (ball.x + rBall > RIGHT_GOAL_X + GOAL_WIDTH) {
+          ball.x = RIGHT_GOAL_X + GOAL_WIDTH - rBall;
+          ball.vx = -Math.abs(ball.vx) * 0.45;
+          rightNet.waveAmp = 14;
+        }
+      } else {
+        if (ball.x - rBall < 14) {
+          ball.x = 14 + rBall;
+          ball.vx = Math.abs(ball.vx) * 0.72;
+        }
+        if (ball.x + rBall > WORLD_W - 14) {
+          ball.x = WORLD_W - 14 - rBall;
+          ball.vx = -Math.abs(ball.vx) * 0.72;
+        }
+      }
+
+      // Gol kontrolü: Topun tamamı kale çizgisini geçmeli VE üst direğin (cbY) altında olmalı!
+      if (currentState === GAME_STATE.PLAYING) {
+        if (ball.x + rBall < LEFT_GOAL_X && ball.y - rBall >= cbY) {
+          triggerGoal(2);
+        } else if (ball.x - rBall > RIGHT_GOAL_X && ball.y - rBall >= cbY) {
+          triggerGoal(1);
+        }
+      }
+    }
+
+    function triggerGoal(scorer) {
+      currentState = GAME_STATE.GOAL_CELEBRATION;
+      lastScorer = scorer;
+      goalCelebrateTimer = 115;
+      screenShake = 12;
+      audio.playGoal();
+      spawnConfetti(65);
+
+      if (scorer === 1) {
+        score1++;
+        p1.celebrateTimer = 115;
+        rightNet.waveAmp = 22;
+        rightNet.waveTime = 0;
+        spawnParticles(ball.x, ball.y, 26, ['#facc15', '#38bdf8', '#ffffff']);
+      } else {
+        score2++;
+        p2.celebrateTimer = 115;
+        leftNet.waveAmp = 22;
+        leftNet.waveTime = 0;
+        spawnParticles(ball.x, ball.y, 26, ['#facc15', '#f43f5e', '#ffffff']);
+      }
+    }
+
+    // =========================================================================
+    // 8. 16-BİT PİKSEL SANAT ÇİZİM FONKSİYONLARI
+    // =========================================================================
+    function drawStadiumBackground() {
+      const isGoal = currentState === GAME_STATE.GOAL_CELEBRATION;
+      const isIce = activeEvent.data && activeEvent.data.id === 'ICE_PITCH';
+
+      // Gece gökyüzü gradyanı
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, 220);
+      skyGrad.addColorStop(0, '#070b14');
+      skyGrad.addColorStop(1, '#162544');
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, VIEW_W, 220);
+
+      // Yıldızlar
+      ctx.fillStyle = '#e2e8f0';
+      for (let i = 0; i < 36; i++) {
+        const sx = ((i * 197) % (WORLD_W - 40)) + 20 - cameraX;
+        const sy = 18 + ((i * 53) % 85);
+        if (sx >= -4 && sx <= VIEW_W + 4) {
+          const twinkle = Math.sin(globalTime * 0.08 + i) > 0.3 ? 2 : 1;
+          ctx.fillRect(Math.round(sx), sy, twinkle, twinkle);
+        }
+      }
+
+      // Stadyum Projektör Kuleleri & Işık Hüzmeleri
+      const lightPositions = [180, 640, 1100];
+      for (const lx of lightPositions) {
+        const sx = Math.round(lx - cameraX);
+        // Projektör direği
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(sx - 5, 38, 10, 115);
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(sx - 24, 24, 48, 22);
+        // Projektör lambaları
+        ctx.fillStyle = '#fef08a';
+        for (let row = 0; row < 2; row++) {
+          for (let col = 0; col < 4; col++) {
+            ctx.fillRect(sx - 20 + col * 11, 27 + row * 9, 8, 6);
+          }
+        }
+        // Yarı saydam ışık hüzmesi
+        ctx.save();
+        ctx.fillStyle = 'rgba(254, 249, 195, 0.045)';
+        ctx.beginPath();
+        ctx.moveTo(sx - 22, 46);
+        ctx.lineTo(sx + 22, 46);
+        ctx.lineTo(sx + 160, GROUND_Y);
+        ctx.lineTo(sx - 160, GROUND_Y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Tribün Arka Planı
+      ctx.fillStyle = '#111827';
+      ctx.fillRect(0, 148, VIEW_W, 185);
+      for (let r = 0; r < 4; r++) {
+        ctx.fillStyle = r % 2 === 0 ? '#1e293b' : '#0f172a';
+        ctx.fillRect(0, 152 + r * 35, VIEW_W, 35);
+      }
+
+      // Coşkulu Taraftarlar (Meksika dalgası + bayrak/atkı/köpük el)
+      for (const sp of spectators) {
+        const sx = Math.round(sp.x - cameraX);
+        if (sx < -24 || sx > VIEW_W + 24) continue;
+
+        const wave = Math.sin(globalTime * 0.09 - sp.x * 0.015) > 0.65 ? -4 : 0;
+        const bounce = isGoal
+          ? Math.abs(Math.sin(globalTime * 0.25 + sp.phase)) * 12
+          : Math.abs(Math.sin(globalTime * sp.speed + sp.phase)) * 3 + Math.max(0, -wave);
+        const sy = Math.round(sp.y - bounce);
+
+        // Gövde ve kafa
+        ctx.fillStyle = sp.shirt;
+        ctx.fillRect(sx - 5, sy, 10, 11);
+        ctx.fillStyle = sp.skin;
+        ctx.fillRect(sx - 4, sy - 7, 8, 7);
+
+        // Aksesuarlar (Atkı, Sallanan Bayrak, Köpük El)
+        if (sp.propType === 'scarf' && (isGoal || wave < 0)) {
+          ctx.fillStyle = sp.propColor;
+          ctx.fillRect(sx - 8, sy - 12, 16, 3);
+        } else if (sp.propType === 'flag') {
+          const flutter = Math.round(Math.sin(globalTime * 0.2 + sp.phase) * 2);
+          ctx.fillStyle = '#cbd5e1';
+          ctx.fillRect(sx + 5, sy - 16, 2, 16);
+          ctx.fillStyle = sp.propColor;
+          ctx.fillRect(sx + 7, sy - 16 + flutter, 10, 7);
+        } else if (sp.propType === 'foam' && (isGoal || wave < 0)) {
+          ctx.fillStyle = sp.propColor;
+          ctx.fillRect(sx - 7, sy - 13, 4, 7);
+        }
+      }
+
+      // LED Reklam Panoları
+      const ledY = 314;
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(0, ledY, VIEW_W, 24);
+      ctx.fillStyle = isIce ? '#38bdf8' : isGoal ? '#facc15' : '#2563eb';
+      ctx.fillRect(0, ledY + 2, VIEW_W, 20);
+
+      ctx.fillStyle = isGoal ? '#111827' : '#ffffff';
+      ctx.font = '10px "Press Start 2P"';
+      ctx.textAlign = 'left';
+      const bannerMsg = isGoal
+        ? 'GOOOOOOOOL!  ★  MUHTESEM VURUS!  ★  '
+        : activeEvent.data
+          ? `OLAY AKTIF: ${activeEvent.data.name}  ★  ${activeEvent.data.desc}  ★  `
+          : '16-BIT CHAMPIONS ARENA  ★  SPORTS HEADS FOOTBALL  ★  ';
+      const scrollOffset = Math.floor(globalTime * 1.5) % 460;
+      for (let bx = -scrollOffset - Math.round(cameraX % 460); bx < VIEW_W + 460; bx += 460) {
+        ctx.fillText(bannerMsg, bx, ledY + 16);
+      }
+
+      // Çim Saha (veya Buz Zemin)
+      const grassTop = 338;
+      for (let gx = 0; gx < WORLD_W; gx += 40) {
+        const sx = Math.round(gx - cameraX);
+        if (sx + 40 < 0 || sx > VIEW_W) continue;
+        const even = (gx / 40) % 2 === 0;
+        if (isIce) {
+          ctx.fillStyle = even ? '#bae6fd' : '#7dd3fc';
+        } else {
+          ctx.fillStyle = even ? '#16a34a' : '#15803d';
+        }
+        ctx.fillRect(sx, grassTop, 40, GROUND_Y - grassTop);
+      }
+
+      // Orta saha ve ceza sahası beyaz çizgileri
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+      const midScreenX = Math.round(WORLD_W / 2 - cameraX);
+      ctx.fillRect(midScreenX - 2, grassTop, 4, GROUND_Y - grassTop);
+      ctx.fillRect(Math.round(LEFT_GOAL_X + 120 - cameraX), grassTop + 14, 3, GROUND_Y - grassTop - 14);
+      ctx.fillRect(Math.round(RIGHT_GOAL_X - 120 - cameraX), grassTop + 14, 3, GROUND_Y - grassTop - 14);
+
+      // Zemin üst çizgisi ve toprak kesiti
+      ctx.fillStyle = isIce ? '#f0f9ff' : '#4ade80';
+      ctx.fillRect(0, GROUND_Y, VIEW_W, 5);
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(0, GROUND_Y + 5, VIEW_W, VIEW_H - GROUND_Y - 5);
+      ctx.fillStyle = '#451a03';
+      for (let dx = -Math.round(cameraX % 32); dx < VIEW_W; dx += 32) {
+        ctx.fillRect(dx + 6, GROUND_Y + 14, 14, 8);
+        ctx.fillRect(dx + 18, GROUND_Y + 32, 10, 10);
+      }
+    }
+
+    function drawGoalAndNet(netObj, isBackLayer) {
+      const gH = getCurrentGoalHeight();
+      const cbY = GROUND_Y - gH;
+      const shakeOff = netObj.postShake > 0 ? Math.sin(globalTime * 1.4) * 3 : 0;
+      const gx = Math.round(netObj.x - cameraX + shakeOff);
+      const dir = netObj.isLeft ? -1 : 1;
+      const backX = gx + dir * GOAL_WIDTH;
+
+      if (isBackLayer) {
+        // Kale içi koyu derinlik gölgesi
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.32)';
+        ctx.fillRect(Math.min(gx, backX), cbY, GOAL_WIDTH, gH);
+
+        // Arka ikinci direk (3D derinlik)
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillRect(backX - 4, cbY + 6, 8, gH - 6);
+
+        // Dalgalanan 16-bit kale ağı
+        ctx.strokeStyle = 'rgba(248, 250, 252, 0.82)';
+        ctx.lineWidth = 2;
+        const rows = 9;
+        const cols = 6;
+
+        for (let r = 0; r <= rows; r++) {
+          const tY = r / rows;
+          const yPos = cbY + tY * gH;
+          const wave = Math.sin(netObj.waveTime + tY * Math.PI) * netObj.waveAmp * dir;
+          ctx.beginPath();
+          ctx.moveTo(gx, yPos);
+          ctx.quadraticCurveTo((gx + backX) / 2 + wave, yPos + Math.abs(wave) * 0.2, backX + wave * 0.6, yPos);
+          ctx.stroke();
+        }
+        for (let c = 1; c <= cols; c++) {
+          const tX = c / cols;
+          const xBase = gx + dir * (tX * GOAL_WIDTH);
+          ctx.beginPath();
+          for (let r = 0; r <= rows; r++) {
+            const tY = r / rows;
+            const yPos = cbY + tY * gH;
+            const wave = Math.sin(netObj.waveTime + tY * Math.PI) * netObj.waveAmp * tX * dir;
+            if (r === 0) ctx.moveTo(xBase, yPos);
+            else ctx.lineTo(xBase + wave, yPos);
+          }
+          ctx.stroke();
+        }
+      } else {
+        // Ön Kırmızı-Beyaz Şeritli 16-Bit Direk ve Üst Direk
+        const isFlashing = netObj.postFlash > 0 && netObj.postFlash % 4 < 2;
+        const stripeH = 14;
+        for (let yy = cbY; yy < GROUND_Y; yy += stripeH) {
+          const h = Math.min(stripeH, GROUND_Y - yy);
+          const isRed = Math.floor((yy - cbY) / stripeH) % 2 === 0;
+          ctx.fillStyle = isFlashing ? '#facc15' : isRed ? '#ef4444' : '#ffffff';
+          ctx.fillRect(gx - 6, yy, 12, h);
+        }
+        // Direk siyah piksel dış çizgisi
+        ctx.strokeStyle = '#111827';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(gx - 6, cbY, 12, gH);
+
+        // Üst direk şeritleri
+        const barStart = Math.min(gx - 6, backX);
+        const barEnd = Math.max(gx + 6, backX);
+        for (let xx = barStart; xx < barEnd; xx += stripeH) {
+          const w = Math.min(stripeH, barEnd - xx);
+          const isRed = Math.floor((xx - barStart) / stripeH) % 2 === 0;
+          ctx.fillStyle = isFlashing ? '#facc15' : isRed ? '#ef4444' : '#ffffff';
+          ctx.fillRect(xx, cbY - 6, w, 12);
+        }
+        ctx.strokeRect(barStart, cbY - 6, barEnd - barStart, 12);
+      }
+    }
+
+    function drawPixelCharacter(p, overrideX = null, overrideY = null, scale = 1) {
+      const data = p.data;
+      const sx = overrideX !== null ? overrideX : Math.round(p.x - cameraX);
+      const sy = overrideY !== null ? overrideY : Math.round(p.y);
+      const facing = p.facing || 1;
+      const kickProg = p.kickProgress || 0;
+      const isHit = (p.hitReactTimer || 0) > 0;
+      const isCelebrate = (p.celebrateTimer || 0) > 0;
+
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.scale(scale, scale);
+
+      // Zemin gölgesi
+      if (overrideY === null) {
+        const hRatio = Math.max(0.3, 1 - (GROUND_Y - sy) / 220);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+        ctx.fillRect(Math.round(-22 * hRatio), -2, Math.round(44 * hRatio), 4);
+      }
+
+      // 1) BÜYÜK KRAMPON (Gövdesiz doğrudan kafanın altında!)
+      ctx.save();
+      const bootAngle = kickProg * 1.15;
+      const swingX = Math.sin(bootAngle) * 20;
+      const swingY = -Math.sin(bootAngle) * 20;
+      ctx.translate(facing * (4 + swingX), -8 + swingY);
+      ctx.scale(facing, 1);
+      ctx.rotate(-bootAngle * 0.85);
+
+      // Krampon dış gövdesi ve çorap bileği
+      ctx.fillStyle = '#111827';
+      ctx.fillRect(-14, -9, 28, 15);
+      ctx.fillRect(6, -6, 12, 12);
+
+      // Krampon ana rengi
+      ctx.fillStyle = data.bootPrimary;
+      ctx.fillRect(-12, -7, 24, 11);
+      ctx.fillRect(6, -4, 10, 8);
+
+      // Krampon şeridi ve bağcık detayı
+      ctx.fillStyle = data.bootSecondary;
+      ctx.fillRect(-6, -5, 10, 3);
+      ctx.fillRect(-2, -1, 8, 2);
+
+      // Alt krampon çivileri (krampon dişleri)
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(-11, 6, 4, 3);
+      ctx.fillRect(-3, 6, 4, 3);
+      ctx.fillRect(5, 6, 4, 3);
+      ctx.fillRect(12, 6, 4, 3);
+      ctx.restore();
+
+      // 2) YUVARLAK 16-BİT PİKSEL KAFA
+      const bounceY = isCelebrate ? -Math.abs(Math.sin(globalTime * 0.35)) * 7 : 0;
+      ctx.save();
+      ctx.translate(0, -33 + bounceY);
+      ctx.scale(facing, 1);
+
+      const r = 21;
+      const drawRoundPixels = (rad, col) => {
+        ctx.fillStyle = col;
+        for (let yy = -rad; yy <= rad; yy += 2) {
+          const hw = Math.floor(Math.sqrt(rad * rad - yy * yy));
+          ctx.fillRect(-hw, yy, hw * 2, 2);
+        }
+      };
+
+      // Siyah piksel dış kontur & ten rengi
+      drawRoundPixels(r + 2, '#111827');
+      drawRoundPixels(r, data.skin);
+
+      // Alt çene/yanak gölgesi
+      ctx.fillStyle = data.skinShade;
+      for (let yy = 7; yy <= r - 1; yy += 2) {
+        const hw = Math.floor(Math.sqrt((r - 1) * (r - 1) - yy * yy));
+        ctx.fillRect(-hw, yy, hw * 2, 2);
+      }
+
+      // Kulak
+      ctx.fillStyle = data.skinShade;
+      ctx.fillRect(-r - 1, -2, 4, 7);
+
+      // Sakal (varsa)
+      if (data.beard) {
+        ctx.fillStyle = data.beard;
+        for (let yy = 8; yy <= r - 1; yy += 2) {
+          const hw = Math.floor(Math.sqrt((r - 1) * (r - 1) - yy * yy));
+          ctx.fillRect(-hw + 3, yy, hw * 2 - 3, 2);
+        }
+      }
+
+      // 3) SAÇ STİLİ (8 YILDIZ FUTBOLCUYA ÖZGÜ)
+      ctx.fillStyle = data.hair;
+      if (data.hairStyle === 'haaland') {
+        // Uzun sarı saç ve saç bandı
+        ctx.fillRect(-22, -16, 10, 26);
+        ctx.fillRect(-16, -23, 30, 10);
+        ctx.fillStyle = '#111827';
+        ctx.fillRect(-18, -14, 34, 3);
+      } else if (data.hairStyle === 'ronaldo') {
+        // Jöleli dik kesim + sarı/açık çizgi
+        ctx.fillRect(-16, -24, 30, 11);
+        ctx.fillRect(-20, -16, 8, 12);
+        ctx.fillStyle = data.hairHighlight;
+        ctx.fillRect(-8, -22, 16, 3);
+      } else if (data.hairStyle === 'salah') {
+        // Kıvırcık kabarık saç
+        ctx.fillRect(-22, -24, 38, 14);
+        ctx.fillRect(-24, -14, 10, 14);
+        ctx.fillStyle = data.hairHighlight;
+        ctx.fillRect(-16, -21, 8, 5);
+        ctx.fillRect(-2, -22, 8, 5);
+      } else if (data.hairStyle === 'neymar') {
+        // Sarı mohawk / perçem
+        ctx.fillRect(-14, -26, 28, 12);
+        ctx.fillStyle = data.hairHighlight;
+        ctx.fillRect(-8, -25, 18, 6);
+      } else if (data.hairStyle === 'mbappe' || data.hairStyle === 'bellingham') {
+        // Kısa fade kesim
+        ctx.fillRect(-17, -23, 31, 10);
+        ctx.fillRect(-20, -16, 7, 10);
+      } else {
+        // Messi & Arda Güler klasik yan taralı saç
+        ctx.fillRect(-18, -23, 34, 11);
+        ctx.fillRect(-21, -16, 8, 12);
+        ctx.fillStyle = data.hairHighlight;
+        ctx.fillRect(-10, -21, 18, 3);
+      }
+
+      // 4) İKİ GÖZ VE YÜZ İFADESİ TEPKİLERİ
+      if (isHit) {
+        // Top kafaya çarpınca > < gözler ve şaşkın O ağız!
+        ctx.fillStyle = '#111827';
+        ctx.fillRect(1, -7, 3, 2);
+        ctx.fillRect(4, -5, 3, 2);
+        ctx.fillRect(1, -3, 3, 2);
+
+        ctx.fillRect(14, -7, 3, 2);
+        ctx.fillRect(11, -5, 3, 2);
+        ctx.fillRect(14, -3, 3, 2);
+
+        // Şaşkın O ağız
+        ctx.fillRect(6, 5, 7, 7);
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(8, 7, 3, 3);
+      } else {
+        // Tatlı, sevimli 16-bit iki göz
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(1, -8, 7, 8);
+        ctx.fillRect(11, -8, 7, 8);
+
+        ctx.fillStyle = data.eyeColor;
+        ctx.fillRect(4, -6, 4, 5);
+        ctx.fillRect(14, -6, 4, 5);
+
+        // Göz parıltısı
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(4, -6, 2, 2);
+        ctx.fillRect(14, -6, 2, 2);
+
+        // Kaşlar
+        ctx.fillStyle = data.hair;
+        ctx.fillRect(1, -11, 7, 2);
+        ctx.fillRect(11, -11, 7, 2);
+
+        // Ağız (Gol sevincinde açık tezahürat, normalde gülümseme)
+        ctx.fillStyle = '#111827';
+        if (isCelebrate) {
+          ctx.fillRect(4, 5, 10, 7);
+          ctx.fillStyle = '#ef4444';
+          ctx.fillRect(6, 7, 6, 4);
+        } else {
+          ctx.fillRect(5, 7, 8, 2);
+          ctx.fillRect(13, 5, 2, 2);
+        }
+      }
+
+      ctx.restore();
+      ctx.restore();
+    }
+
+    function drawPixelBall() {
+      const bx = Math.round(ball.x - cameraX);
+      const by = Math.round(ball.y);
+      const r = getCurrentBallRadius();
+      const isFire = activeEvent.data && activeEvent.data.id === 'FIRE_BALL';
+
+      // Zemin gölgesi
+      const hRatio = Math.max(0.25, 1 - (GROUND_Y - by) / 280);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+      ctx.fillRect(Math.round(bx - r * hRatio), GROUND_Y - 2, Math.round(r * 2 * hRatio), 4);
+
+      ctx.save();
+      ctx.translate(bx, by);
+
+      // Ateş topu aurası
+      if (isFire) {
+        ctx.fillStyle = 'rgba(249, 115, 22, 0.45)';
+        ctx.beginPath();
+        ctx.arc(0, 0, r + 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Yuvarlak 16-bit piksel top konturu
+      const drawBallCircle = (rad, col) => {
+        ctx.fillStyle = col;
+        for (let yy = -rad; yy <= rad; yy += 2) {
+          const hw = Math.floor(Math.sqrt(rad * rad - yy * yy));
+          ctx.fillRect(-hw, yy, hw * 2, 2);
+        }
+      };
+
+      drawBallCircle(r + 2, '#111827');
+      drawBallCircle(r, isFire ? '#fed7aa' : '#ffffff');
+
+      // Alt yarım gölge tonlaması
+      ctx.fillStyle = isFire ? '#fb923c' : '#cbd5e1';
+      for (let yy = 3; yy <= r - 1; yy += 2) {
+        const hw = Math.floor(Math.sqrt((r - 1) * (r - 1) - yy * yy));
+        ctx.fillRect(-hw, yy, hw * 2, 2);
+      }
+
+      // Dönen beşgen futbol topu yamaları
+      ctx.rotate(ball.angle);
+      ctx.fillStyle = isFire ? '#9a3412' : '#1e293b';
+      const patchOffset = Math.round(r * 0.45);
+      ctx.fillRect(-3, -3, 6, 6);
+      ctx.fillRect(-patchOffset - 2, -patchOffset - 1, 4, 4);
+      ctx.fillRect(patchOffset - 2, -patchOffset - 1, 4, 4);
+      ctx.fillRect(-patchOffset - 2, patchOffset - 2, 4, 4);
+      ctx.fillRect(patchOffset - 2, patchOffset - 2, 4, 4);
+
+      ctx.restore();
+    }
+
+    function drawHUD() {
+      // Üst Skor Tabelası
+      const boxW = 360;
+      const boxX = (VIEW_W - boxW) / 2;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+      ctx.fillRect(boxX, 10, boxW, 52);
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(boxX, 10, boxW, 52);
+
+      // P1 ve P2 İsimleri
+      ctx.font = '10px "Press Start 2P"';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#60a5fa';
+      ctx.fillText(p1.data.name.slice(0, 8), boxX + 12, 28);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#f87171';
+      ctx.fillText(p2.data.name.slice(0, 8), boxX + boxW - 12, 28);
+
+      // Skor
+      ctx.textAlign = 'center';
+      ctx.font = '16px "Press Start 2P"';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(`${score1} - ${score2}`, VIEW_W / 2, 33);
+
+      // Süre
+      ctx.font = '10px "Press Start 2P"';
+      ctx.fillStyle = matchTimer <= 10 ? '#ef4444' : '#facc15';
+      const secs = Math.max(0, Math.ceil(matchTimer));
+      ctx.fillText(`00:${secs < 10 ? '0' + secs : secs}`, VIEW_W / 2, 53);
+
+      // Mod Etiketi
+      ctx.font = '8px "Press Start 2P"';
+      ctx.fillStyle = '#94a3b8';
+      const modeLabel = gameMode === 'UCL'
+        ? `UCL: ${uclTournament.roundNames[uclTournament.roundIndex]}`
+        : gameMode === 'PVP' ? '2 KISILIK' : 'VS CPU';
+      ctx.fillText(modeLabel, VIEW_W / 2, 76);
+
+      // Aktif Rastgele Olay Göstergesi
+      if (activeEvent.data) {
+        const ev = activeEvent.data;
+        const barW = 240;
+        const bx = (VIEW_W - barW) / 2;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+        ctx.fillRect(bx, 84, barW, 24);
+        ctx.strokeStyle = ev.color;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(bx, 84, barW, 24);
+
+        const pct = Math.max(0, activeEvent.timer / 660);
+        ctx.fillStyle = ev.color;
+        ctx.fillRect(bx + 3, 102, (barW - 6) * pct, 3);
+
+        ctx.font = '8px "Press Start 2P"';
+        ctx.fillStyle = ev.color;
+        ctx.fillText(ev.name, VIEW_W / 2, 98);
+      }
+
+      // Gol Kutlama Banner'ı
+      if (currentState === GAME_STATE.GOAL_CELEBRATION) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+        ctx.fillRect(0, VIEW_H / 2 - 48, VIEW_W, 86);
+        ctx.font = '34px "Press Start 2P"';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#111827';
+        ctx.fillText('GOOOOOOL!', VIEW_W / 2 + 4, VIEW_H / 2 + 6);
+        ctx.fillStyle = '#facc15';
+        ctx.fillText('GOOOOOOL!', VIEW_W / 2, VIEW_H / 2 + 2);
+
+        ctx.font = '11px "Press Start 2P"';
+        ctx.fillStyle = '#ffffff';
+        const scorerName = lastScorer === 1 ? p1.data.name : p2.data.name;
+        ctx.fillText(`${scorerName} GOLU ATTI!`, VIEW_W / 2, VIEW_H / 2 + 28);
+        ctx.restore();
+      }
+    }
+
+    function drawMenu() {
+      drawStadiumBackground();
+      ctx.fillStyle = 'rgba(9, 13, 22, 0.72)';
+      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+
+      // Başlık
+      ctx.textAlign = 'center';
+      ctx.font = '30px "Press Start 2P"';
+      ctx.fillStyle = '#1e3a8a';
+      ctx.fillText('16-BIT KAFA TOPU', VIEW_W / 2 + 4, 82);
+      ctx.fillStyle = '#facc15';
+      ctx.fillText('16-BIT KAFA TOPU', VIEW_W / 2, 78);
+
+      ctx.font = '10px "Press Start 2P"';
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillText('SPORTS HEADS CHAMPIONSHIP EDITION', VIEW_W / 2, 108);
+
+      const options = [
+        '2 KISILIK MAC (AYNI KLAVYE)',
+        'YAPAY ZEKA (VS CPU)',
+        'SAMPIYONLAR LIGI',
+        'ONLINE ODA KUR (ARKADASINLA)',
+        'ONLINE ODAYA KATIL (KOD GIR)'
+      ];
+
+      options.forEach((opt, idx) => {
+        const bw = 440;
+        const bh = 40;
+        const bx = (VIEW_W - bw) / 2;
+        const by = 148 + idx * 50;
+        const selected = menuIndex === idx;
+        const isOnlineBtn = idx >= 3;
+
+        ctx.fillStyle = selected ? (isOnlineBtn ? '#15803d' : '#2563eb') : '#1e293b';
+        ctx.fillRect(bx, by, bw, bh);
+        ctx.strokeStyle = selected ? '#facc15' : isOnlineBtn ? '#4ade80' : '#475569';
+        ctx.lineWidth = selected ? 4 : 2;
+        ctx.strokeRect(bx, by, bw, bh);
+
+        ctx.font = '11px "Press Start 2P"';
+        ctx.fillStyle = selected ? '#facc15' : '#e2e8f0';
+        ctx.fillText((selected ? '▶ ' : '') + opt, VIEW_W / 2, by + 25);
+      });
+
+      // Alt Kontrol Bilgisi
+      ctx.font = '9px "Press Start 2P"';
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillText('P1: W-A-S-D + SPACE   |   P2: YON TUSLARI + ENTER', VIEW_W / 2, 432);
+      ctx.fillText('ONLINE MODDA: WASD+SPACE VEYA YON TUSLARI+ENTER CALISIR', VIEW_W / 2, 456);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillText('YON TUSLARI VE ENTER / TIKLAMA ILE SEC', VIEW_W / 2, 490);
+    }
+
+    function drawSelectScreen() {
+      ctx.fillStyle = '#0b101b';
+      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+
+      ctx.textAlign = 'center';
+      ctx.font = '16px "Press Start 2P"';
+      ctx.fillStyle = selectPhase === 1 ? '#60a5fa' : '#f87171';
+      let title = '';
+      if (gameMode === 'ONLINE') {
+        title = online.localReady
+          ? 'RAKIP SECIMINI BEKLIYOR...'
+          : online.isHost ? '1. OYUNCU (SEN) YILDIZINI SEC' : '2. OYUNCU (SEN) YILDIZINI SEC';
+      } else if (gameMode === 'UCL') {
+        title = 'TAKIM KAPTANINI SEC';
+      } else if (selectPhase === 1) {
+        title = '1. OYUNCU YILDIZINI SEC';
+      } else {
+        title = gameMode === 'CPU' ? 'RAKIP CPU YILDIZINI SEC' : '2. OYUNCU YILDIZINI SEC';
+      }
+      ctx.fillText(title, VIEW_W / 2, 52);
+
+      const cols = 4;
+      const cardW = 195;
+      const cardH = 175;
+      const gapX = 22;
+      const gapY = 20;
+      const startX = (VIEW_W - (cols * cardW + (cols - 1) * gapX)) / 2;
+      const startY = 96;
+
+      PLAYERS_DB.forEach((pl, idx) => {
+        const col = idx % cols;
+        const row = Math.floor(idx / cols);
+        const cx = startX + col * (cardW + gapX);
+        const cy = startY + row * (cardH + gapY);
+
+        const isP1 = p1Index === idx;
+        const isP2 = (gameMode === 'ONLINE' || (gameMode !== 'UCL' && selectPhase === 2)) && p2Index === idx;
+        const isCursor = (selectPhase === 1 && isP1) || (selectPhase === 2 && isP2);
+
+        ctx.fillStyle = isCursor ? '#1e3a8a' : '#1e293b';
+        ctx.fillRect(cx, cy, cardW, cardH);
+        ctx.strokeStyle = isCursor ? '#facc15' : isP1 ? '#60a5fa' : isP2 ? '#f87171' : '#334155';
+        ctx.lineWidth = isCursor ? 4 : 2;
+        ctx.strokeRect(cx, cy, cardW, cardH);
+
+        // Karakter önizlemesi
+        const dummy = { data: pl, facing: 1, kickProgress: 0 };
+        drawPixelCharacter(dummy, cx + cardW / 2, cy + 104, 1.15);
+
+        ctx.font = '10px "Press Start 2P"';
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(pl.name, cx + cardW / 2, cy + 134);
+
+        ctx.font = '8px "Press Start 2P"';
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillText(pl.club, cx + cardW / 2, cy + 152);
+
+        if (isP1) {
+          ctx.fillStyle = '#3b82f6';
+          ctx.fillRect(cx + 8, cy + 8, 34, 16);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText('P1', cx + 25, cy + 20);
+        }
+        if (isP2) {
+          ctx.fillStyle = '#ef4444';
+          ctx.fillRect(cx + cardW - 42, cy + 8, 34, 16);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText('P2', cx + cardW - 25, cy + 20);
+        }
+      });
+
+      ctx.font = '9px "Press Start 2P"';
+      ctx.fillStyle = '#facc15';
+      ctx.fillText('ENTER / TIKLA: ONAYLA   |   ESC: GERI', VIEW_W / 2, 505);
+    }
+
+    function drawUCLBracket() {
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+
+      ctx.textAlign = 'center';
+      ctx.font = '22px "Press Start 2P"';
+      ctx.fillStyle = '#facc15';
+      ctx.fillText('SAMPIYONLAR LIGI', VIEW_W / 2, 68);
+
+      const userPl = PLAYERS_DB[p1Index];
+      const oppPl = PLAYERS_DB[uclTournament.opponents[uclTournament.roundIndex]];
+
+      // Tur kutucukları
+      uclTournament.roundNames.forEach((rName, idx) => {
+        const bw = 250;
+        const bx = 75 + idx * 280;
+        const active = idx === uclTournament.roundIndex && !uclTournament.eliminated && !uclTournament.champion;
+        const done = idx < uclTournament.roundIndex || uclTournament.champion;
+
+        ctx.fillStyle = active ? '#1d4ed8' : done ? '#15803d' : '#1e293b';
+        ctx.fillRect(bx, 115, bw, 42);
+        ctx.strokeStyle = active ? '#facc15' : '#475569';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(bx, 115, bw, 42);
+
+        ctx.font = '10px "Press Start 2P"';
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(rName, bx + bw / 2, 141);
+      });
+
+      if (uclTournament.champion) {
+        ctx.font = '24px "Press Start 2P"';
+        ctx.fillStyle = '#facc15';
+        ctx.fillText('SAMPIYON OLDUN!', VIEW_W / 2, 240);
+        drawPixelCharacter({ data: userPl, facing: 1, kickProgress: 0, celebrateTimer: 10 }, VIEW_W / 2, 375, 1.8);
+        ctx.font = '12px "Press Start 2P"';
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillText(`${userPl.name} KUPAYI KALDIRDI!`, VIEW_W / 2, 425);
+      } else if (uclTournament.eliminated) {
+        ctx.font = '24px "Press Start 2P"';
+        ctx.fillStyle = '#ef4444';
+        ctx.fillText('TURNUVADAN ELENDIN!', VIEW_W / 2, 250);
+        ctx.font = '12px "Press Start 2P"';
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillText('TEKRAR DENEMEK ICIN ENTERA BAS', VIEW_W / 2, 310);
+      } else {
+        // Sıradaki Eşleşme Kartı
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(190, 195, 580, 210);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(190, 195, 580, 210);
+
+        drawPixelCharacter({ data: userPl, facing: 1, kickProgress: 0 }, 320, 325, 1.5);
+        drawPixelCharacter({ data: oppPl, facing: -1, kickProgress: 0 }, 640, 325, 1.5);
+
+        ctx.font = '12px "Press Start 2P"';
+        ctx.fillStyle = '#60a5fa';
+        ctx.fillText(userPl.name, 320, 375);
+
+        ctx.font = '20px "Press Start 2P"';
+        ctx.fillStyle = '#facc15';
+        ctx.fillText('VS', VIEW_W / 2, 305);
+
+        ctx.font = '12px "Press Start 2P"';
+        ctx.fillStyle = '#f87171';
+        ctx.fillText(oppPl.name, 640, 375);
+      }
+
+      ctx.font = '11px "Press Start 2P"';
+      ctx.fillStyle = '#facc15';
+      ctx.fillText('DEVAM ETMEK ICIN ENTERA BAS', VIEW_W / 2, 478);
+    }
+
+    function drawMatchOver() {
+      ctx.fillStyle = 'rgba(9, 13, 22, 0.84)';
+      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+
+      ctx.textAlign = 'center';
+      ctx.font = '28px "Press Start 2P"';
+      ctx.fillStyle = '#facc15';
+      ctx.fillText('MAC SONA ERDI!', VIEW_W / 2, 130);
+
+      ctx.font = '22px "Press Start 2P"';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(`${p1.data.name}  ${score1} - ${score2}  ${p2.data.name}`, VIEW_W / 2, 200);
+
+      const resultText = score1 > score2
+        ? `${p1.data.name} KAZANDI!`
+        : score2 > score1
+          ? `${p2.data.name} KAZANDI!`
+          : 'MAC BERABERE BITTI!';
+
+      ctx.font = '16px "Press Start 2P"';
+      ctx.fillStyle = score1 >= score2 ? '#4ade80' : '#f87171';
+      ctx.fillText(resultText, VIEW_W / 2, 265);
+
+      ctx.font = '11px "Press Start 2P"';
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillText('DEVAM ETMEK ICIN ENTERA BAS', VIEW_W / 2, 360);
+    }
+
+    // =========================================================================
+    // 9. ANA GÜNCELLEME VE OYUN DÖNGÜSÜ
+    // =========================================================================
+    function update() {
+      globalTime++;
+
+      if (screenShake > 0) screenShake--;
+      if (leftNet.postFlash > 0) leftNet.postFlash--;
+      if (rightNet.postFlash > 0) rightNet.postFlash--;
+      if (leftNet.postShake > 0) leftNet.postShake--;
+      if (rightNet.postShake > 0) rightNet.postShake--;
+
+      if (leftNet.waveAmp > 0.1) {
+        leftNet.waveTime += 0.35;
+        leftNet.waveAmp *= 0.94;
+      }
+      if (rightNet.waveAmp > 0.1) {
+        rightNet.waveTime += 0.35;
+        rightNet.waveAmp *= 0.94;
+      }
+
+      // Parçacıklar ve uçan yazılar
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx;
+        pt.y += pt.vy;
+        pt.vy += 0.15;
+        pt.life--;
+        if (pt.life <= 0) particles.splice(i, 1);
+      }
+
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y += ft.vy;
+        ft.life--;
+        if (ft.life <= 0) floatingTexts.splice(i, 1);
+      }
+
+      for (let i = confetti.length - 1; i >= 0; i--) {
+        const cf = confetti[i];
+        cf.x += cf.vx + Math.sin(globalTime * 0.1 + cf.phase) * 0.8;
+        cf.y += cf.vy;
+        cf.vy = Math.min(2.2, cf.vy + 0.08);
+        cf.life--;
+        if (cf.life <= 0) confetti.splice(i, 1);
+      }
+
+      if (currentState === GAME_STATE.PLAYING || currentState === GAME_STATE.GOAL_CELEBRATION) {
+        const localUnifiedCtrl = {
+          left: !!(keys['KeyA'] || keys['ArrowLeft'] || touchState.left),
+          right: !!(keys['KeyD'] || keys['ArrowRight'] || touchState.right),
+          jump: !!(keys['KeyW'] || keys['ArrowUp'] || touchState.jump),
+          kick: !!(keys['Space'] || keys['Enter'] || keys['NumpadEnter'] || touchState.kick)
+        };
+
+        if (gameMode === 'ONLINE' && !online.isHost) {
+          // Misafir oyuncu tuşlarını odaya gönderir ve sunucu (Host) görüntüsünü senkronize eder
+          if (online.conn && online.conn.open) {
+            online.conn.send({ type: 'INPUT', ctrl: localUnifiedCtrl });
+          }
+          const targetCam = Math.max(0, Math.min(WORLD_W - VIEW_W, (ball.x - WORLD_W / 2) * 0.25 + (WORLD_W - VIEW_W) / 2));
+          cameraX += (targetCam - cameraX) * 0.08;
+        } else {
+          const p1Ctrl = gameMode === 'ONLINE'
+            ? localUnifiedCtrl
+            : {
+                left: !!(keys['KeyA'] || touchState.left),
+                right: !!(keys['KeyD'] || touchState.right),
+                jump: !!(keys['KeyW'] || touchState.jump),
+                kick: !!(keys['Space'] || touchState.kick)
+              };
+
+          const p2Ctrl = gameMode === 'ONLINE'
+            ? online.remoteCtrl
+            : gameMode === 'PVP'
+              ? {
+                  left: !!keys['ArrowLeft'],
+                  right: !!keys['ArrowRight'],
+                  jump: !!keys['ArrowUp'],
+                  kick: !!(keys['Enter'] || keys['NumpadEnter'])
+                }
+              : getCPUControls();
+
+          updatePlayer(p1, p1Ctrl);
+          updatePlayer(p2, p2Ctrl);
+          resolvePlayerToPlayerCollision();
+          resolveBallPlayerCollision(p1);
+          resolveBallPlayerCollision(p2);
+          updateBallAndEvents();
+
+          // Geniş açı kamera: İki kaleyi birden her zaman kadrajda tutar
+          const targetCam = Math.max(0, Math.min(WORLD_W - VIEW_W, (ball.x - WORLD_W / 2) * 0.25 + (WORLD_W - VIEW_W) / 2));
+          cameraX += (targetCam - cameraX) * 0.08;
+
+          if (currentState === GAME_STATE.PLAYING) {
+            updateRandomEvents();
+            timerAccum++;
+            if (timerAccum >= 60) {
+              timerAccum = 0;
+              matchTimer--;
+              if (matchTimer <= 0) {
+                matchTimer = 0;
+                // Şampiyonlar Ligi'nde beraberlik varsa Altın Gol uzatması!
+                if (gameMode === 'UCL' && score1 === score2) {
+                  matchTimer = 15;
+                  spawnFloatingText(WORLD_W / 2, 180, 'ALTIN GOL UZATMASI!', '#facc15');
+                  audio.playWhistle();
+                } else {
+                  currentState = GAME_STATE.MATCH_OVER;
+                  audio.playWhistle();
+                }
+              }
+            }
+          } else if (currentState === GAME_STATE.GOAL_CELEBRATION) {
+            goalCelebrateTimer--;
+            if (goalCelebrateTimer <= 0) {
+              // Altın Gol uzatmasındaysa maçı hemen bitir
+              if (gameMode === 'UCL' && matchTimer <= 15 && score1 !== score2 && timerAccum === 0 && matchTimer === 0) {
+                currentState = GAME_STATE.MATCH_OVER;
+              } else {
+                resetPositionsAfterGoal(lastScorer === 2);
+                currentState = GAME_STATE.PLAYING;
+                audio.playWhistle();
+              }
+            }
+          }
+
+          if (gameMode === 'ONLINE' && online.isHost && online.conn && online.conn.open) {
+            online.conn.send({ type: 'STATE_SYNC', snap: buildHostSnapshot() });
+          }
+        }
+      }
+    }
+
+    function render() {
+      ctx.save();
+      if (screenShake > 0) {
+        const sx = (Math.random() - 0.5) * screenShake;
+        const sy = (Math.random() - 0.5) * screenShake;
+        ctx.translate(sx, sy);
+      }
+
+      if (currentState === GAME_STATE.MENU) {
+        drawMenu();
+      } else if (currentState === GAME_STATE.SELECT) {
+        drawSelectScreen();
+      } else if (currentState === GAME_STATE.UCL_BRACKET) {
+        drawUCLBracket();
+      } else {
+        drawStadiumBackground();
+        drawGoalAndNet(leftNet, true);
+        drawGoalAndNet(rightNet, true);
+
+        drawPixelCharacter(p1);
+        drawPixelCharacter(p2);
+        drawPixelBall();
+
+        drawGoalAndNet(leftNet, false);
+        drawGoalAndNet(rightNet, false);
+
+        // Parçacıklar
+        for (const pt of particles) {
+          ctx.fillStyle = pt.color;
+          ctx.fillRect(Math.round(pt.x - cameraX), Math.round(pt.y), pt.size, pt.size);
+        }
+
+        // Konfetiler
+        for (const cf of confetti) {
+          ctx.fillStyle = cf.color;
+          ctx.fillRect(Math.round(cf.x - cameraX), Math.round(cf.y), cf.w, cf.h);
+        }
+
+        // Uçan Tepki Yazıları (DIREK!, SUT!, KAFA VURUSU!, SIKISTI!)
+        ctx.font = '10px "Press Start 2P"';
+        ctx.textAlign = 'center';
+        for (const ft of floatingTexts) {
+          const fx = Math.round(ft.x - cameraX);
+          const fy = Math.round(ft.y);
+          ctx.fillStyle = '#111827';
+          ctx.fillText(ft.text, fx + 2, fy + 2);
+          ctx.fillStyle = ft.color;
+          ctx.fillText(ft.text, fx, fy);
+        }
+
+        drawHUD();
+
+        if (currentState === GAME_STATE.MATCH_OVER) {
+          drawMatchOver();
+        }
+      }
+
+      ctx.restore();
+    }
+
+    function gameLoop() {
+      update();
+      render();
+      requestAnimationFrame(gameLoop);
+    }
+
+    window.onload = function () {
+      gameLoop();
+    };
+  </script>
+</body>
+</html>
